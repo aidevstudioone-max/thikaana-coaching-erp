@@ -3,6 +3,7 @@ export interface NavItem {
   path: string
   icon: string
   moduleId: string | null // null = always visible (system page)
+  ownerOnly?: boolean // institute owner (or super admin) only
 }
 
 export interface NavSection {
@@ -65,10 +66,10 @@ export const ADMIN_NAV: NavSection[] = [
     items: [
       { label: 'Notifications', path: '/notifications', icon: 'Bell', moduleId: null },
       { label: 'Modules', path: '/admin/modules', icon: 'ToggleRight', moduleId: null },
-      { label: 'Users', path: '/admin/users', icon: 'UserCog', moduleId: null },
-      { label: 'Roles & Permissions', path: '/admin/roles', icon: 'KeyRound', moduleId: null },
-      { label: 'Settings', path: '/admin/settings', icon: 'Settings', moduleId: null },
-      { label: 'Audit Log', path: '/admin/audit', icon: 'History', moduleId: null }
+      { label: 'Users', path: '/admin/users', icon: 'UserCog', moduleId: null, ownerOnly: true },
+      { label: 'Roles & Permissions', path: '/admin/roles', icon: 'KeyRound', moduleId: null, ownerOnly: true },
+      { label: 'Settings', path: '/admin/settings', icon: 'Settings', moduleId: null, ownerOnly: true },
+      { label: 'Audit Log', path: '/admin/audit', icon: 'History', moduleId: null, ownerOnly: true }
     ]
   }
 ]

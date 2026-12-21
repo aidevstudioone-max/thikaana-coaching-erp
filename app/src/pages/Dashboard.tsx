@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useModules } from '../context/ModuleContext'
 import { Card, PageHeader, StatCard, Badge, StatusBadge, currency, fmtDate, pct } from '../components/ui'
 import { batchName, subjectName } from '../lib/selectors'
+import { mockLeaderboard } from '../lib/leaderboard'
 import type { AttendanceRecord, Batch, Exam, FeeInvoice, Payment, Student, TimetableSlot } from '../lib/types'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -38,6 +39,14 @@ export default function Dashboard() {
     .filter((e) => e.status === 'SCHEDULED')
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 5)
+
+  const race = useMemo(() => {
+    for (const b of batches) {
+      const rows = mockLeaderboard(b.id)
+      if (rows.length >= 3) return { batch: b, rows: rows.slice(0, 5) }
+    }
+    return null
+  }, [batches])
 
   const last30 = attendance.filter((r) => Date.now() - new Date(r.date).getTime() < 30 * 86400000)
   const attendancePct = pct(last30.filter((r) => r.status !== 'ABSENT').length, last30.length)
@@ -105,6 +114,31 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
+
+      {race && (
+        <div className="p-5 mt-5 rounded-2xl bg-slate-900 text-white shadow-[0_24px_50px_-30px_rgba(20,28,51,.8)]">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-slate-400">Mock-test rank race</p>
+              <h3 className="font-semibold text-white text-lg">{race.batch.name}</h3>
+            </div>
+            {isEnabled('exams') && <Link to="/exams" className="text-xs text-brand-300 font-semibold">Exams →</Link>}
+          </div>
+          <ol className="space-y-2.5">
+            {race.rows.map((r, i) => (
+              <li key={r.student.id} className="flex items-center gap-3 animate-rise" style={{ animationDelay: `${i * 70}ms` }}>
+                <span className={`num w-7 h-7 rounded-full grid place-items-center text-xs font-bold shrink-0 ${i === 0 ? 'bg-brand-600 text-white' : 'bg-white/10 text-slate-300'}`}>{r.rank}</span>
+                <span className="text-sm w-40 sm:w-48 truncate">{r.student.name}</span>
+                <span className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
+                  <span className="block h-full rounded-full bg-brand-400 origin-left animate-[grow_1s_cubic-bezier(.22,1,.3,1)_both]" style={{ width: `${r.avgPct}%`, animationDelay: `${150 + i * 80}ms` }} />
+                </span>
+                <span className="num text-sm font-semibold w-12 text-right">{r.avgPct}%</span>
+                <span className="font-mono text-[10px] text-slate-400 w-14 text-right hidden sm:inline">{r.testsTaken} tests</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       <Card className="p-5 mt-5">
         <h3 className="font-semibold text-slate-800 mb-3">Fee dues needing attention</h3>

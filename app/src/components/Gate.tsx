@@ -19,3 +19,10 @@ export default function Gate({
   if (!can(moduleId, action)) return <AccessDeniedNotice />
   return <>{children}</>
 }
+
+/** Institute-admin pages (users, roles, settings, audit) — Owner or Super Admin only. */
+export function OwnerGate({ children }: { children: React.ReactNode }) {
+  const { role, isSuperAdmin } = useAuth()
+  if (!(isSuperAdmin || role?.id === 'role_owner')) return <AccessDeniedNotice />
+  return <>{children}</>
+}

@@ -256,11 +256,17 @@ export default function TestRunner() {
               <button
                 key={oi}
                 onClick={() => setAns(oi)}
-                className={`w-full text-left text-sm rounded-lg px-3 py-2.5 border transition-colors ${
-                  answers[q.id] === oi ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                className={`w-full text-left text-sm rounded-xl px-3 py-2.5 border-[1.5px] transition-colors flex items-center gap-3 ${
+                  answers[q.id] === oi ? 'border-brand-500 bg-brand-50 text-brand-900' : 'border-slate-200 hover:border-slate-400 text-slate-700'
                 }`}
               >
-                <span className="font-semibold mr-2">{String.fromCharCode(65 + oi)}.</span>
+                <span
+                  className={`w-7 h-7 shrink-0 rounded-full grid place-items-center font-mono text-xs font-semibold border-[1.5px] transition-all duration-300 ${
+                    answers[q.id] === oi ? 'bg-brand-600 border-brand-600 text-white scale-110' : 'border-brand-400 text-brand-600'
+                  }`}
+                >
+                  {String.fromCharCode(65 + oi)}
+                </span>
                 {opt}
               </button>
             ))}

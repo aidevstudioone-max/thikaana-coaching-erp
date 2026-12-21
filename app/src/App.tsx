@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import { ModuleProvider } from './context/ModuleContext'
 import Layout from './components/Layout'
 import PortalLayout from './components/PortalLayout'
-import Gate from './components/Gate'
+import Gate, { OwnerGate } from './components/Gate'
 import { PARENT_NAV, PLATFORM_NAV, STUDENT_NAV } from './lib/nav'
 
 import Login from './pages/Login'
@@ -94,10 +94,10 @@ function AdminRoutes() {
       <Route path="/doubts" element={<Gate moduleId="doubts"><Doubts /></Gate>} />
       <Route path="/notifications" element={<NotificationsPage />} />
       <Route path="/admin/modules" element={<Modules />} />
-      <Route path="/admin/users" element={<Users />} />
-      <Route path="/admin/roles" element={<Roles />} />
-      <Route path="/admin/settings" element={<Settings />} />
-      <Route path="/admin/audit" element={<AuditLog />} />
+      <Route path="/admin/users" element={<OwnerGate><Users /></OwnerGate>} />
+      <Route path="/admin/roles" element={<OwnerGate><Roles /></OwnerGate>} />
+      <Route path="/admin/settings" element={<OwnerGate><Settings /></OwnerGate>} />
+      <Route path="/admin/audit" element={<OwnerGate><AuditLog /></OwnerGate>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   )

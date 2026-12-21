@@ -1,5 +1,5 @@
 import React from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import * as Icons from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useModules } from '../context/ModuleContext'
@@ -11,11 +11,12 @@ function Icon({ name, className }: { name: string; className?: string }) {
 }
 
 export default function PortalLayout({ nav, brand, emoji }: { nav: NavItem[]; brand: string; emoji: string }) {
-  const { user, role, logout } = useAuth()
+  const { user, role, logout, can } = useAuth()
   const { isEnabled } = useModules()
   const navigate = useNavigate()
+  const location = useLocation()
 
-  const items = nav.filter((i) => i.moduleId === null || isEnabled(i.moduleId))
+  const items = nav.filter((i) => i.moduleId === null || (isEnabled(i.moduleId) && can(i.moduleId, 'view')))
 
   const handleLogout = () => {
     logout()
@@ -24,34 +25,34 @@ export default function PortalLayout({ nav, brand, emoji }: { nav: NavItem[]; br
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xl">{emoji}</span>
-            <span className="font-bold text-sm text-slate-900 truncate">{brand}</span>
+      <header className="bg-slate-900 text-white sticky top-0 z-30">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-brand-600 grid place-items-center text-lg">{emoji}</span>
+            <span className="font-display font-bold text-[15px] text-white truncate">{brand}</span>
           </div>
           <div className="flex items-center gap-3">
             <div className="text-right leading-tight hidden sm:block">
-              <p className="text-sm font-medium text-slate-800">{user?.name}</p>
-              <p className="text-xs text-slate-400">{role?.name}</p>
+              <p className="text-sm font-medium text-white">{user?.name}</p>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-brand-300">{role?.name}</p>
             </div>
             <button
               onClick={handleLogout}
-              className="text-sm text-slate-500 hover:text-red-600 border border-slate-200 rounded-lg px-3 py-1.5"
+              className="text-sm font-semibold text-white/80 hover:text-slate-900 hover:bg-white ring-1 ring-inset ring-white/30 rounded-full px-3.5 py-1.5 transition-colors"
             >
               Logout
             </button>
           </div>
         </div>
-        <nav className="max-w-5xl mx-auto px-2 flex gap-1 overflow-x-auto border-t border-slate-100">
+        <nav className="max-w-5xl mx-auto px-2 flex gap-1 overflow-x-auto border-t border-white/10">
           {items.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
               end={item.path === '/'}
               className={({ isActive }) =>
-                `flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
-                  isActive ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+                `flex items-center gap-1.5 px-3 py-3 text-sm font-medium whitespace-nowrap border-b-[3px] transition-colors ${
+                  isActive ? 'border-brand-500 text-white' : 'border-transparent text-slate-400 hover:text-white'
                 }`
               }
             >
@@ -61,8 +62,10 @@ export default function PortalLayout({ nav, brand, emoji }: { nav: NavItem[]; br
           ))}
         </nav>
       </header>
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-5">
-        <Outlet />
+      <main className="flex-1 w-full omr-paper">
+        <div key={location.pathname} className="page-in max-w-5xl mx-auto px-4 py-6">
+          <Outlet />
+        </div>
       </main>
       <footer className="text-center text-[11px] text-slate-400 py-3">Thikaana Coaching ERP · demo data, no live database</footer>
     </div>

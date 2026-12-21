@@ -20,7 +20,7 @@ import {
   inputCls
 } from '../../components/ui'
 import { attendanceSummary, feeSummary, studentResults } from '../../lib/selectors'
-import type { Batch, Course, Guardian, Student, StudentDocument } from '../../lib/types'
+import type { Batch, Course, Guardian, Student, StudentDocument, FeeInvoice } from '../../lib/types'
 
 const emptyForm = {
   name: '',
@@ -82,6 +82,27 @@ export default function Students() {
       email: '',
       occupation: ''
     })
+    // Generate the fee installments the admission form promises (same split rule as the demo seed).
+    if (course && course.totalFees > 0) {
+      const existing = getAll<FeeInvoice>(COLLECTIONS.feeInvoices)
+      const parts = course.totalFees > 60000 ? 4 : course.totalFees > 20000 ? 3 : 2
+      const per = Math.round(course.totalFees / parts / 500) * 500
+      const joinT = Date.now()
+      for (let p = 0; p < parts; p++) {
+        upsert<FeeInvoice>(COLLECTIONS.feeInvoices, {
+          id: genId('inv'),
+          invoiceNo: `PCC/INV/${String(existing.length + p + 1).padStart(4, '0')}`,
+          studentId: rec.id,
+          courseId: course.id,
+          title: `Installment ${p + 1} of ${parts}`,
+          amount: p === parts - 1 ? course.totalFees - per * (parts - 1) : per,
+          dueDate: new Date(joinT + p * 75 * 86400000).toISOString().slice(0, 10),
+          status: 'PENDING',
+          paidAmount: 0,
+          createdAt: rec.createdAt
+        })
+      }
+    }
     logAudit(user, 'Students', 'STUDENT_ADMITTED', rec.name, { entityId: rec.id })
     setStudents(getAll(COLLECTIONS.students))
     setAdding(false)

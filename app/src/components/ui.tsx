@@ -1,18 +1,23 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { initials } from '../lib/format'
 
 export { currency, fmtDate, fmtDateTime, daysUntil, pct, initials, todayISO, monthKey } from '../lib/format'
 
 export function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`bg-white border border-slate-200 rounded-xl shadow-sm ${className}`}>{children}</div>
+  return <div className={`bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_0_rgba(20,28,51,.04),0_18px_36px_-30px_rgba(20,28,51,.45)] ${className}`}>{children}</div>
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 mb-5 flex-wrap">
+    <div className="flex items-end justify-between gap-4 mb-6 flex-wrap">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
+        <div className="flex items-center gap-1.5 mb-2 text-brand-600" aria-hidden="true">
+          {['A', 'B', 'C', 'D'].map((l, i) => (
+            <span key={l} className={`bubble ${i === 1 ? 'on' : ''}`} style={{ width: 14, height: 14, fontSize: 0 }}>{l}</span>
+          ))}
+        </div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">{title}</h1>
+        {subtitle && <p className="text-sm text-slate-500 mt-1.5">{subtitle}</p>}
       </div>
       {actions && <div className="flex gap-2 flex-wrap">{actions}</div>}
     </div>
@@ -37,12 +42,12 @@ export function Button({
   className?: string
 }) {
   const base =
-    'inline-flex items-center gap-1.5 justify-center font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
-  const sizes = size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2 text-sm'
+    'inline-flex items-center gap-1.5 justify-center font-semibold rounded-full transition-[background,transform,box-shadow] duration-200 active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed'
+  const sizes = size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-5 py-2.5 text-sm'
   const variants: Record<string, string> = {
-    primary: 'bg-brand-600 text-white hover:bg-brand-700',
-    secondary: 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-    danger: 'bg-red-600 text-white hover:bg-red-700',
+    primary: 'bg-slate-900 text-white hover:bg-brand-600 shadow-[0_10px_20px_-12px_rgba(20,28,51,.8)]',
+    secondary: 'bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:ring-slate-900',
+    danger: 'bg-brand-600 text-white hover:bg-brand-700',
     ghost: 'text-slate-600 hover:bg-slate-100'
   }
   return (
@@ -54,16 +59,16 @@ export function Button({
 
 type Tone = 'slate' | 'green' | 'red' | 'amber' | 'blue' | 'indigo'
 const toneCls: Record<Tone, string> = {
-  slate: 'bg-slate-100 text-slate-700',
-  green: 'bg-emerald-100 text-emerald-700',
-  red: 'bg-red-100 text-red-700',
-  amber: 'bg-amber-100 text-amber-700',
-  blue: 'bg-blue-100 text-blue-700',
-  indigo: 'bg-brand-100 text-brand-700'
+  slate: 'bg-slate-100 text-slate-700 ring-slate-300',
+  green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  red: 'bg-brand-50 text-brand-700 ring-brand-200',
+  amber: 'bg-amber-50 text-amber-700 ring-amber-200',
+  blue: 'bg-sky-50 text-sky-700 ring-sky-200',
+  indigo: 'bg-slate-900 text-white ring-slate-900'
 }
 
 export function Badge({ children, tone = 'slate' }: { children: React.ReactNode; tone?: Tone }) {
-  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${toneCls[tone]}`}>{children}</span>
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ring-1 ring-inset ${toneCls[tone]}`}>{children}</span>
 }
 
 const statusTone: Record<string, Tone> = {
@@ -95,6 +100,40 @@ export function StatusBadge({ status }: { status: string }) {
   return <Badge tone={statusTone[status] ?? 'slate'}>{status.replace(/_/g, ' ')}</Badge>
 }
 
+/** Animates the number inside a formatted string ("₹1,24,500", "86%", "12") from 0. */
+export function CountUp({ value }: { value: string }) {
+  const m = value.match(/^(\D*?)([\d,]+(?:\.\d+)?)(.*)$/)
+  const target = m ? parseFloat(m[2].replace(/,/g, '')) : NaN
+  const decimals = m && m[2].includes('.') ? m[2].split('.')[1].length : 0
+  const grouped = !!m && m[2].includes(',')
+  const [shown, setShown] = useState(isNaN(target) ? value : value)
+  const first = useRef(true)
+  useEffect(() => {
+    if (!m || isNaN(target)) { setShown(value); return }
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce || !first.current) { setShown(value); return }
+    first.current = false
+    let raf = 0
+    let t0 = 0
+    const fmt = (n: number) => {
+      const fixed = n.toFixed(decimals)
+      const out = grouped ? Number(fixed).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : fixed
+      return `${m[1]}${out}${m[3]}`
+    }
+    const step = (t: number) => {
+      if (!t0) t0 = t
+      const p = Math.min(1, (t - t0) / 900)
+      setShown(fmt(target * (1 - Math.pow(1 - p, 3))))
+      if (p < 1) raf = requestAnimationFrame(step)
+      else setShown(value)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+  return <>{shown}</>
+}
+
 export function StatCard({
   label,
   value,
@@ -109,14 +148,22 @@ export function StatCard({
   const tones: Record<string, string> = {
     default: 'text-slate-900',
     warn: 'text-amber-600',
-    danger: 'text-red-600',
+    danger: 'text-brand-600',
     good: 'text-emerald-600'
   }
+  const dot: Record<string, number> = { default: 1, good: 0, warn: 2, danger: 3 }
   return (
-    <Card className="p-4">
-      <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">{label}</p>
-      <p className={`text-xl sm:text-2xl font-bold mt-1 ${tones[tone]}`}>{value}</p>
-      {hint && <p className="text-xs text-slate-400 mt-1">{hint}</p>}
+    <Card className="p-4 sm:p-5 relative overflow-hidden group">
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-mono text-[10px] font-medium text-slate-500 uppercase tracking-[0.1em]">{label}</p>
+        <span className="flex gap-1 text-slate-300 group-hover:text-brand-400 transition-colors" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className={`bubble ${i === dot[tone] ? 'on text-brand-600' : ''}`} style={{ width: 10, height: 10, borderWidth: 1.2 }} />
+          ))}
+        </span>
+      </div>
+      <p className={`num text-2xl sm:text-[1.9rem] font-bold mt-2 leading-none ${tones[tone]}`}><CountUp value={value} /></p>
+      {hint && <p className="text-xs text-slate-400 mt-2">{hint}</p>}
     </Card>
   )
 }
@@ -162,13 +209,13 @@ export function Modal({
 }) {
   return (
     <div
-      className="fixed inset-0 bg-slate-900/50 flex items-start sm:items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 bg-slate-900/55 backdrop-blur-[2px] flex items-start sm:items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className={`bg-white rounded-xl shadow-xl w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} my-4 max-h-[92vh] overflow-y-auto`}>
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 sticky top-0 bg-white z-10">
-          <h3 className="font-semibold text-slate-900">{title}</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-2xl leading-none">
+      <div className={`bg-white rounded-2xl shadow-2xl w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} my-4 max-h-[92vh] overflow-y-auto animate-rise border-t-4 border-brand-600`}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-dashed border-slate-300 sticky top-0 bg-white z-10">
+          <h3 className="font-semibold text-slate-900 text-lg">{title}</h3>
+          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full text-slate-400 hover:text-white hover:bg-slate-900 text-xl leading-none grid place-items-center transition-colors">
             &times;
           </button>
         </div>
@@ -181,8 +228,8 @@ export function Modal({
 export function Field({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) {
   return (
     <label className="block mb-3">
-      <span className="block text-xs font-medium text-slate-600 mb-1">
-        {label} {required && <span className="text-red-500">*</span>}
+      <span className="block text-xs font-semibold text-slate-600 mb-1.5">
+        {label} {required && <span className="text-brand-600">*</span>}
       </span>
       {children}
     </label>
@@ -190,7 +237,7 @@ export function Field({ label, children, required }: { label: string; children: 
 }
 
 export const inputCls =
-  'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400 bg-white'
+  'w-full border-[1.5px] border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-4 focus:ring-brand-100 focus:border-slate-900 bg-white transition-shadow'
 
 export function Select({
   value,
@@ -212,14 +259,19 @@ export function Select({
 
 export function ProgressBar({ value, tone = 'brand' }: { value: number; tone?: 'brand' | 'green' | 'amber' | 'red' }) {
   const bar: Record<string, string> = {
-    brand: 'bg-brand-500',
+    brand: 'bg-slate-900',
     green: 'bg-emerald-500',
     amber: 'bg-amber-500',
-    red: 'bg-red-500'
+    red: 'bg-brand-500'
   }
+  const [w, setW] = useState(0)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setW(Math.max(0, Math.min(100, value))))
+    return () => cancelAnimationFrame(id)
+  }, [value])
   return (
     <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-      <div className={`h-full rounded-full ${bar[tone]}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      <div className={`h-full rounded-full ${bar[tone]} transition-[width] duration-700 ease-out`} style={{ width: `${w}%` }} />
     </div>
   )
 }
@@ -227,7 +279,7 @@ export function ProgressBar({ value, tone = 'brand' }: { value: number; tone?: '
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   return (
     <div
-      className="rounded-full bg-brand-100 text-brand-700 font-semibold flex items-center justify-center shrink-0"
+      className="rounded-full bg-slate-900 text-white font-semibold flex items-center justify-center shrink-0 ring-2 ring-white shadow-[0_0_0_3.5px_#ffbdd0]"
       style={{ width: size, height: size, fontSize: size * 0.4 }}
     >
       {initials(name)}
@@ -237,15 +289,18 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
 
 export function Tabs({ tabs, active, onChange }: { tabs: string[]; active: string; onChange: (t: string) => void }) {
   return (
-    <div className="flex gap-1 border-b border-slate-200 mb-4 overflow-x-auto">
+    <div className="flex gap-1.5 mb-5 overflow-x-auto pb-1" role="tablist">
       {tabs.map((t) => (
         <button
           key={t}
+          role="tab"
+          aria-selected={active === t}
           onClick={() => onChange(t)}
-          className={`px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
-            active === t ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
+            active === t ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:ring-slate-400'
           }`}
         >
+          <span className={`bubble ${active === t ? 'on text-brand-400' : 'text-slate-300'}`} style={{ width: 12, height: 12 }} />
           {t}
         </button>
       ))}
@@ -275,7 +330,8 @@ export function AccessDeniedNotice() {
 
 export function Toast({ message, onClose }: { message: string; onClose: () => void }) {
   return (
-    <div className="fixed bottom-4 right-4 z-[60] bg-slate-900 text-white text-sm rounded-lg px-4 py-3 shadow-lg flex items-center gap-3">
+    <div role="status" className="fixed bottom-4 right-4 z-[60] bg-slate-900 text-white text-sm rounded-2xl pl-3.5 pr-4 py-3 shadow-2xl flex items-center gap-3 animate-rise">
+      <span className="bubble on text-brand-400" />
       <span>{message}</span>
       <button onClick={onClose} className="text-slate-400 hover:text-white">
         &times;
