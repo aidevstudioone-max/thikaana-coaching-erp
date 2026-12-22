@@ -82,3 +82,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: #d81f58; }
     display: none !important;
   }
 }
+
+/* Touch screens: give small table actions and header icons a finger-sized hit area. */
+@media (pointer: coarse) {
+  table td a, table td button { display: inline-flex; align-items: center; min-height: 34px; padding-inline: 4px; }
+  header button { min-width: 40px; min-height: 40px; display: inline-grid; place-items: center; }
+}
