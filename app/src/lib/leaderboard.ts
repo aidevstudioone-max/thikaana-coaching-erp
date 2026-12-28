@@ -1,6 +1,7 @@
 // Aggregate standings across every ONLINE mock test in a batch. Used by the
 // student "Leaderboard" page and the teacher's Reports view.
 
+import { withRanks } from './rank'
 import { COLLECTIONS, getAll } from './db'
 import { pct } from './format'
 import type { Exam, ExamAttempt, Student } from './types'
@@ -50,9 +51,8 @@ export function mockLeaderboard(batchId: string): LeaderRow[] {
     })
   })
 
-  return rows
-    .sort((a, b) => b.avgPct - a.avgPct || b.testsTaken - a.testsTaken || b.totalScore - a.totalScore)
-    .map((r, i) => ({ ...r, rank: i + 1 }))
+  rows.sort((a, b) => b.avgPct - a.avgPct || b.testsTaken - a.testsTaken || b.totalScore - a.totalScore)
+  return withRanks(rows, (a, b) => a.avgPct === b.avgPct && a.testsTaken === b.testsTaken && a.totalScore === b.totalScore)
 }
 
 export const medal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '')

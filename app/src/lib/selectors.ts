@@ -14,6 +14,7 @@ import type {
   Subject
 } from './types'
 import { pct } from './format'
+import { withRanks } from './rank'
 
 export function feeSummary(studentId: string) {
   const invoices = getAll<FeeInvoice>(COLLECTIONS.feeInvoices).filter((i) => i.studentId === studentId)
@@ -56,10 +57,10 @@ export function studentResults(studentId: string) {
 export function examRanking(examId: string) {
   const results = getAll<ExamResult>(COLLECTIONS.examResults).filter((r) => r.examId === examId)
   const students = getAll<Student>(COLLECTIONS.students)
-  return results
+  const rows = results
     .map((r) => ({ ...r, student: students.find((s) => s.id === r.studentId) }))
     .sort((a, b) => b.marks - a.marks)
-    .map((r, i) => ({ ...r, rank: i + 1 }))
+  return withRanks(rows, (a, b) => a.marks === b.marks)
 }
 
 export function batchName(id: string): string {

@@ -4,7 +4,7 @@ import { COLLECTIONS, getAll } from '../../lib/db'
 import { Badge, Button, Card, EmptyState, Modal, PageHeader, StatCard } from '../../components/ui'
 import Certificate from '../../components/Certificate'
 import { pct } from '../../lib/format'
-import { questionsFor, studentAttempt } from '../../lib/exam'
+import { questionsFor, studentAttempt, readDraft } from '../../lib/exam'
 import { mockLeaderboard } from '../../lib/leaderboard'
 import { batchName, examRanking, subjectName } from '../../lib/selectors'
 import { useMyStudent } from '../../lib/portal'
@@ -88,7 +88,7 @@ export default function MockTests() {
                 <span>➖ {exam.negativeMarks} per wrong</span>
               </div>
               <Link to={`/me/tests/${exam.id}`}>
-                <Button className="w-full mt-4">Start test</Button>
+                <Button className="w-full mt-4">{readDraft(exam.id, student.id) ? 'Continue test' : 'Start test'}</Button>
               </Link>
             </Card>
           ))}

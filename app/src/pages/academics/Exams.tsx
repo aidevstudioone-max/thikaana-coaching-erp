@@ -5,6 +5,7 @@ import { logAudit } from '../../lib/audit'
 import { Badge, Button, Card, Field, Modal, PageHeader, Select, StatusBadge, Table, Tabs, fmtDate, fmtDateTime, inputCls, pct, todayISO } from '../../components/ui'
 import { batchName, courseName, examRanking, studentName, subjectName } from '../../lib/selectors'
 import { attemptsFor, questionsFor } from '../../lib/exam'
+import { withRanks } from '../../lib/rank'
 import type { Batch, Course, Exam, ExamQuestion, ExamResult, Student, Subject } from '../../lib/types'
 
 type QDraft = { text: string; options: string[]; correctIndex: number }
@@ -391,9 +392,12 @@ function MarksModal({
   const [entered, setEntered] = useState<Record<string, number>>(
     Object.fromEntries(existing.map((r) => [r.studentId, r.marks]))
   )
-  const ranked = [...roster]
-    .map((s) => ({ s, m: entered[s.id] }))
-    .sort((a, b) => (b.m ?? -1) - (a.m ?? -1))
+  const ranked = withRanks(
+    [...roster]
+      .map((s) => ({ s, m: entered[s.id] as number | undefined }))
+      .sort((a, b) => (b.m ?? -Infinity) - (a.m ?? -Infinity) || 0),
+    (a, b) => a.m === b.m
+  )
 
   return (
     <Modal title={`${exam.name} · ${subjectName(exam.subjectId)}`} onClose={onClose} wide>
@@ -401,9 +405,9 @@ function MarksModal({
         {batchName(exam.batchId)} · {fmtDate(exam.date)} · out of {exam.maxMarks}
       </p>
       <Table columns={['Rank', 'Student', 'Marks', '%', 'Remark']}>
-        {ranked.map(({ s, m }, i) => (
+        {ranked.map(({ s, m, rank }) => (
           <tr key={s.id}>
-            <td className="py-2 px-3 text-slate-400">{m != null ? i + 1 : '—'}</td>
+            <td className="py-2 px-3 text-slate-400">{m != null ? rank : '—'}</td>
             <td className="py-2 px-3 font-medium text-slate-800">{s.name}</td>
             <td className="py-2 px-3">
               {canEdit ? (

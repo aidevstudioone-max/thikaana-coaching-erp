@@ -6,7 +6,7 @@ import { logAudit } from '../../lib/audit'
 import { Badge, Button, Card, EmptyState, Modal, PageHeader, StatCard } from '../../components/ui'
 import Certificate from '../../components/Certificate'
 import { pct } from '../../lib/format'
-import { grade, questionsFor, studentAttempt } from '../../lib/exam'
+import { grade, questionsFor, readDraft, saveDraft, studentAttempt } from '../../lib/exam'
 import { subjectName, batchName, examRanking } from '../../lib/selectors'
 import { useMyStudent } from '../../lib/portal'
 import type { Exam, ExamAttempt, ExamResult } from '../../lib/types'
@@ -28,13 +28,21 @@ export default function TestRunner() {
   const existing = student ? studentAttempt(examId, student.id) : undefined
   const [attempt, setAttempt] = useState<ExamAttempt | undefined>(existing)
 
-  const [idx, setIdx] = useState(0)
-  const [answers, setAnswers] = useState<Record<string, number>>({})
-  const [marked, setMarked] = useState<Set<string>>(new Set())
+  // Pick up where the student left off if the page was refreshed mid-test.
+  const [draft] = useState(() => (student && !existing ? readDraft(examId, student.id) : null))
+  const [idx, setIdx] = useState(() => Math.min(draft?.idx ?? 0, Math.max(0, questions.length - 1)))
+  const [answers, setAnswers] = useState<Record<string, number>>(draft?.answers ?? {})
+  const [marked, setMarked] = useState<Set<string>>(new Set(draft?.marked ?? []))
   const [confirming, setConfirming] = useState(false)
   const [certOpen, setCertOpen] = useState(false)
-  const endsAtRef = useRef<number>(Date.now() + (exam?.durationMinutes ?? 20) * 60000)
-  const [remaining, setRemaining] = useState<number>((exam?.durationMinutes ?? 20) * 60)
+  const endsAtRef = useRef<number>(draft?.endsAt ?? Date.now() + (exam?.durationMinutes ?? 20) * 60000)
+  const [remaining, setRemaining] = useState<number>(() => Math.max(0, Math.round((endsAtRef.current - Date.now()) / 1000)))
+
+  const studentId = student?.id
+  const running = !!studentId && !attempt && exam?.mode === 'ONLINE' && questions.length > 0
+  useEffect(() => {
+    if (running) saveDraft(examId, studentId!, { endsAt: endsAtRef.current, answers, marked: [...marked], idx })
+  }, [running, examId, studentId, answers, marked, idx])
 
   const submit = (auto: boolean) => {
     if (!exam || !student || attempt) return
@@ -68,6 +76,7 @@ export default function TestRunner() {
           : 'Revise this topic'
     })
     logAudit(user, 'Exams', auto ? 'TEST_AUTO_SUBMITTED' : 'TEST_SUBMITTED', exam.name, { entityId: exam.id })
+    saveDraft(exam.id, student.id, null)
     setAttempt(rec)
   }
 
@@ -328,7 +337,7 @@ export default function TestRunner() {
             Submit test
           </Button>
           <button className="w-full text-xs text-slate-400 hover:text-slate-600 mt-2" onClick={() => navigate('/me/tests')}>
-            Leave without submitting
+            Leave for now (the clock keeps running)
           </button>
         </Card>
       </div>

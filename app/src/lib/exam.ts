@@ -1,7 +1,7 @@
 // Shared logic for ONLINE mock tests — grading and lookups used by both the
 // student test-runner and the teacher's attempts view.
 
-import { COLLECTIONS, getAll } from './db'
+import { COLLECTIONS, getAll, load, save } from './db'
 import type { Exam, ExamAttempt, ExamQuestion } from './types'
 
 export function questionsFor(examId: string): ExamQuestion[] {
@@ -45,4 +45,23 @@ export function grade(exam: Exam, questions: ExamQuestion[], answers: Record<str
     }
   }
   return { score, correctCount, wrongCount, unattempted }
+}
+
+// A test in progress. Saved on every change so a refresh or a closed tab brings the
+// student back to the same answers, with the clock still running from the first start.
+export interface TestDraft {
+  endsAt: number
+  answers: Record<string, number>
+  marked: string[]
+  idx: number
+}
+
+const draftKey = (examId: string, studentId: string) => `test_draft_${examId}_${studentId}`
+
+export function readDraft(examId: string, studentId: string): TestDraft | null {
+  return load<TestDraft | null>(draftKey(examId, studentId), null)
+}
+
+export function saveDraft(examId: string, studentId: string, draft: TestDraft | null): void {
+  save(draftKey(examId, studentId), draft)
 }

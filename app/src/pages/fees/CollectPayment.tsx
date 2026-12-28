@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { COLLECTIONS, genId, getAll, upsert } from '../../lib/db'
 import { logAudit } from '../../lib/audit'
@@ -22,6 +22,8 @@ export default function CollectPayment() {
   const [note, setNote] = useState('')
   const [receipt, setReceipt] = useState<Payment | null>(null)
   const [, force] = useState(0)
+  // One receipt per visit to the form: a double click must not record the fee twice.
+  const recorded = useRef(false)
 
   const matches = q
     ? students.filter((s) => `${s.name} ${s.admissionNo} ${s.mobile}`.toLowerCase().includes(q.toLowerCase())).slice(0, 6)
@@ -29,6 +31,9 @@ export default function CollectPayment() {
   const student = students.find((s) => s.id === studentId)
   const summary = useMemo(() => (studentId ? feeSummary(studentId) : null), [studentId, receipt])
   const openInvoice = summary?.openInvoices.find((i) => i.id === invoiceId)
+  const left = openInvoice ? openInvoice.amount - openInvoice.paidAmount : 0
+  const amountError =
+    amount > 0 && amount <= left ? '' : amount > left ? `Only ${currency(left)} is left on this installment.` : 'Enter an amount above ₹0.'
 
   const selectStudent = (s: Student) => {
     setStudentId(s.id)
@@ -40,7 +45,8 @@ export default function CollectPayment() {
   }
 
   const record = () => {
-    if (!student || !openInvoice) return
+    if (!student || !openInvoice || amountError || recorded.current) return
+    recorded.current = true
     const collector = staff.find((x) => x.id === user?.linkedStaffId) ?? staff.find((x) => x.role === 'Accountant')!
     const count = getAll<Payment>(COLLECTIONS.payments).length
     const pay: Payment = {
@@ -67,6 +73,7 @@ export default function CollectPayment() {
   }
 
   const resetAll = () => {
+    recorded.current = false
     setReceipt(null)
     setStudentId('')
     setInvoiceId('')
@@ -132,6 +139,11 @@ export default function CollectPayment() {
                 </div>
               )}
 
+              {receipt ? (
+                <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">
+                  {currency(receipt.amount)} recorded · {receipt.receiptNo}. Choose “Collect another” to take one more payment.
+                </p>
+              ) : (
               <Field label="Installment" required>
                 <Select
                   value={invoiceId}
@@ -149,12 +161,13 @@ export default function CollectPayment() {
                   ))}
                 </Select>
               </Field>
+              )}
 
-              {openInvoice && (
+              {openInvoice && !receipt && (
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Amount (₹)" required>
-                      <input type="number" className={inputCls} value={amount} onChange={(e) => setAmount(+e.target.value)} />
+                      <input type="number" min={1} max={left} className={inputCls} value={amount} onChange={(e) => setAmount(+e.target.value)} />
                     </Field>
                     <Field label="Mode">
                       <Select value={mode} onChange={(v) => setMode(v as Payment['mode'])}>
@@ -170,7 +183,8 @@ export default function CollectPayment() {
                   <Field label="Note">
                     <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} />
                   </Field>
-                  <Button onClick={record} disabled={!amount || amount > openInvoice.amount - openInvoice.paidAmount} className="w-full">
+                  {amountError && <p className="text-xs text-red-600 mb-2">{amountError}</p>}
+                  <Button onClick={record} disabled={!!amountError} className="w-full">
                     Record {currency(amount)} & Generate Receipt
                   </Button>
                 </>
